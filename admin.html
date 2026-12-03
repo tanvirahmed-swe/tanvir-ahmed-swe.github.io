@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin · Lunar Logbook</title>
+  <meta name="theme-color" content="#05060c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23e4e8f0'/%3E%3Ccircle cx='24' cy='24' r='6' fill='%23b9c0cf'/%3E%3Ccircle cx='40' cy='40' r='8' fill='%23b9c0cf'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html" title="Back to the website">
+      <span class="brand-moon" aria-hidden="true"></span>
+      <span><b>Mission Control</b><small class="mono">lunar logbook · admin</small></span>
+    </a>
+    <div class="topbar-actions">
+      <a class="btn ghost" href="index.html#blog">View blog ↗</a>
+      <button class="btn ghost" id="signOutBtn" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ===== loading ===== -->
+    <section class="view" id="loadingView">
+      <div class="card center"><div class="spinner" aria-hidden="true"></div><p class="mono muted">Establishing secure uplink…</p></div>
+    </section>
+
+    <!-- ===== setup needed ===== -->
+    <section class="view" id="setupView" hidden>
+      <div class="card narrow">
+        <h1>Connect your database</h1>
+        <p class="muted">The admin panel needs a free Supabase project to keep your login, posts and photos. This takes about 10 minutes, once.</p>
+        <ol class="steps">
+          <li>Create a free account and project at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a>.</li>
+          <li>In the project, open <b>SQL Editor</b>, paste the contents of <code>supabase/setup.sql</code> and press <b>Run</b>.</li>
+          <li>Open <b>Authentication → Users → Add user → Create new user</b>. Enter your email and a strong password, and tick <b>Auto Confirm User</b>.</li>
+          <li>Open <b>Authentication → Sign In / Providers</b> and turn <b>off</b> "Allow new users to sign up".</li>
+          <li>Open <b>Authentication → URL Configuration</b> and set <b>Site URL</b> to your website address.</li>
+          <li>Open <b>Project Settings → API</b>, copy the <b>Project URL</b> and the <b>anon public</b> key into <code>js/config.js</code>, then push the change to GitHub.</li>
+        </ol>
+        <p class="muted small">Full instructions are in <code>README.md</code>.</p>
+      </div>
+    </section>
+
+    <!-- ===== login ===== -->
+    <section class="view" id="loginView" hidden>
+      <form class="card narrow" id="loginForm" novalidate>
+        <div class="login-moon" aria-hidden="true"></div>
+        <h1>Admin sign in</h1>
+        <p class="muted">Sign in to write logs and upload photos.</p>
+        <label class="field"><span>Email</span><input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Password</span>
+          <div class="pw"><input id="loginPassword" type="password" autocomplete="current-password" required>
+            <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button></div>
+        </label>
+        <button class="btn primary block" id="loginBtn" type="submit">Sign in</button>
+        <button class="linkish" type="button" id="forgotBtn">Forgot password?</button>
+        <p class="msg" id="loginMsg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- ===== set new password (after reset email) ===== -->
+    <section class="view" id="resetView" hidden>
+      <form class="card narrow" id="resetForm" novalidate>
+        <h1>Choose a new password</h1>
+        <label class="field"><span>New password (at least 10 characters)</span><input id="newPassword" type="password" autocomplete="new-password" minlength="10" required></label>
+        <button class="btn primary block" type="submit">Save password</button>
+        <p class="msg" id="resetMsg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- ===== dashboard ===== -->
+    <section class="view" id="dashView" hidden>
+      <div class="dash-head">
+        <div>
+          <p class="mono muted small" id="whoami"></p>
+          <h1>Lunar Logbook</h1>
+        </div>
+        <div class="stats">
+          <div><b id="statPosts">0</b><span>logs</span></div>
+          <div><b id="statPhotos">0</b><span>photos</span></div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <!-- editor -->
+        <form class="card editor" id="postForm" novalidate>
+          <div class="editor-head">
+            <h2 id="editorTitle">New log</h2>
+            <button type="button" class="btn ghost small" id="cancelEdit" hidden>Cancel edit</button>
+          </div>
+          <label class="field"><span>Title</span><input id="pTitle" maxlength="200" required placeholder="e.g. Presenting at ICRPSET 2026"></label>
+          <div class="row2">
+            <label class="field"><span>Type</span>
+              <select id="pCat"><option>Blog</option><option>Article</option><option>Photo story</option></select></label>
+            <label class="field"><span>Date</span><input id="pDate" type="date" required></label>
+          </div>
+          <div class="field">
+            <span>Photos <small class="muted" id="photoHint">0 / 8 · the first photo is the cover</small></span>
+            <label class="drop" id="dropZone" for="pPhotos">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l4-4 4 4 3-3 5 5M4 6h16v12H4z"/></svg>
+              <b>Choose photos or drop them here</b>
+              <small class="muted">JPG, PNG, WebP or GIF · large photos are resized automatically</small>
+            </label>
+            <input id="pPhotos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+            <div class="thumbs" id="thumbs"></div>
+          </div>
+          <label class="field"><span>Your story</span>
+            <textarea id="pBody" rows="12" placeholder="Write your log… leave an empty line between paragraphs."></textarea></label>
+          <div class="editor-foot">
+            <button class="btn primary" id="saveBtn" type="submit">Publish log</button>
+            <p class="msg" id="postMsg" role="status"></p>
+          </div>
+        </form>
+
+        <!-- list -->
+        <div class="card list">
+          <div class="list-head">
+            <h2>Published logs</h2>
+            <input id="search" type="search" placeholder="Search logs" aria-label="Search logs">
+          </div>
+          <ul class="posts" id="postList"></ul>
+          <p class="muted empty" id="listEmpty" hidden>No logs yet. Your first one will appear here.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/vendor/supabase-2.119.0.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

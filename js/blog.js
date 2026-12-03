@@ -21,6 +21,7 @@
   const state = {
     staticPosts: (window.STATIC_POSTS || []).map(p => normalize(p, 'static')),
     livePosts: [],
+    cloudPosts: [],         // from Supabase (written in admin.html)
     cat: 'all',
     view: 'logs',
     db: null, assets: null, owner: false,
@@ -41,11 +42,21 @@
       date,
       body: String(d.body || ''),
       photoIds: source === 'live' ? photos : [],
-      photos: photos.map(p => (source === 'live' ? '/_blob/' + encodeURIComponent(p) : p)),
-      createdAt: String(d.createdAt || date),
+      photos: photos.map(p => (source === 'live' ? '/_blob/' + encodeURIComponent(p) : source === 'cloud' ? cloudPhotoUrl(p) : p)),
+      createdAt: String(d.createdAt || d.created_at || date),
     };
   }
-  const allPosts = () => [...state.livePosts, ...state.staticPosts]
+  const cloudCfg = (() => {
+    const c = window.SITE_CONFIG || {};
+    const url = String(c.supabaseUrl || '').trim().replace(/\/+$/, '');
+    const key = String(c.supabaseAnonKey || '').trim();
+    return url.startsWith('https://') && key.length >= 20 ? { url, key, bucket: c.photoBucket || 'blog-photos' } : null;
+  })();
+  function cloudPhotoUrl(path) {
+    if (/^https:\/\//.test(path)) return path;
+    return `${cloudCfg.url}/storage/v1/object/public/${encodeURIComponent(cloudCfg.bucket)}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  }
+  const allPosts = () => [...state.cloudPosts, ...state.livePosts, ...state.staticPosts]
     .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
   const findPost = id => allPosts().find(p => p.id === id);
   const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -157,6 +168,21 @@
   }
   $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   [reader, composer].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+  /* ---------------- cloud posts (Supabase, managed in admin.html) ---------------- */
+  (async () => {
+    if (!cloudCfg) return;
+    try {
+      const res = await fetch(`${cloudCfg.url}/rest/v1/posts?select=*&order=date.desc,created_at.desc`, {
+        headers: { apikey: cloudCfg.key, Authorization: 'Bearer ' + cloudCfg.key },
+      });
+      if (!res.ok) return;
+      const rows = await res.json();
+      if (!Array.isArray(rows)) return;
+      state.cloudPosts = rows.map(r => normalize(r, 'cloud', 'c-' + r.id));
+      render();
+    } catch { /* offline or blocked: keep showing saved logs */ }
+  })();
 
   /* ---------------- owner: live posts ---------------- */
   function setStatus(msg, kind = '') { statusEl.textContent = msg; statusEl.className = 'log-status mono ' + kind; }

@@ -830,3 +830,7 @@ a.pub-card:hover { border-color: var(--orange); background: rgba(255, 154, 74, .
   .hud-corner { width: 16px; height: 16px; }
   .portrait-earth { width: 30%; right: -9%; top: -3%; }
 }
+
+/* footer admin link */
+.admin-link { font-size: 12px; color: var(--dim); text-decoration: none; opacity: .55; transition: opacity .2s, color .2s; }
+.admin-link:hover, .admin-link:focus-visible { opacity: 1; color: var(--muted); }
